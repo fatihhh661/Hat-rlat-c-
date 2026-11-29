@@ -90,6 +90,7 @@ try {
     ok('Saat seçici doğru değerde', (await page.inputValue('#timeInput')) === '23:45');
     ok('"Ne kadar kaldı" satırı', /sonra|kaldı/.test(await page.textContent('#leftTxt')));
     await page.screenshot({ path: SHOT('06-onay-karti') });
+    await page.evaluate(() => { window.__flew = false; new MutationObserver(m => { if (m.some(x => Array.from(x.addedNodes).some(n => n.classList && n.classList.contains('fly-ghost')))) window.__flew = true; }).observe(document.body, { childList: true }); });
     await page.click('#saveBtn');
     await wait(250);
     ok('Kaydet: buton onay işaretine dönüşüyor', await page.evaluate(() => document.getElementById('saveBtn').classList.contains('done')));
@@ -97,6 +98,7 @@ try {
     ok('Kaydettikten sonra yazı kutusu tamamen temizleniyor (vurgu katmanı, gönder düğmesi, önizleme)', await page.evaluate(() => document.getElementById('input').value === '' && document.getElementById('hlIn').textContent === '' && !document.getElementById('input').classList.contains('hl-on') && !document.getElementById('sendBtn').classList.contains('show') && !document.getElementById('preview').classList.contains('show') && !document.getElementById('ph').hidden));
     ok('Hatırlatıcı localStorage\'a kaydedildi', await page.evaluate(() => JSON.parse(localStorage.getItem('anımsa.reminders')).some(r => r.text === 'Ahmet aranacak')));
     ok('Sıradaki hatırlatıcı kartında görünüyor', (await page.textContent('#hero')).includes('Ahmet aranacak'));
+    ok('Uçarak yerleşme: görev metni kopyası uçtu, iniş sonrası kopya ve gizli başlık kalmadı', await page.evaluate(() => window.__flew === true && !document.querySelector('.fly-ghost') && !document.querySelector('.fly-hide')));
     await page.screenshot({ path: SHOT('07-kayit-sonrasi') });
 
     // Önceden uyarı: sesle söylenen süre seçili gelir, uzun seçenekler kalan süreye göre kapanır
@@ -190,6 +192,16 @@ try {
     await page.screenshot({ path: SHOT('13-alarm-erteleme') });
     await page.click('#snooze10'); await wait(700);
     ok('"10 dk ertele" zamanı 10 dk ileri alıyor', await page.evaluate(() => { const r = window.__animsa.state.reminders.find(x => x.text === 'Fırını kapat'); return r && Math.abs(r.at - Date.now() - 600000) <= 31000 && r.at % 60000 === 0 && !!r.snoozedFrom; }));
+    // "Tamam" anı: ışık parçacıkları Geçmiş sekmesine akar, sekme parlar
+    await page.evaluate(() => { window.__flash = false; new MutationObserver(() => { if (document.getElementById('tabPast').classList.contains('flash')) window.__flash = true; }).observe(document.getElementById('tabPast'), { attributes: true, attributeFilter: ['class'] }); const A = window.__animsa; const r = { id: crypto.randomUUID(), text: 'İlacını iç', at: Date.now() - 20000, createdAt: Date.now() - 3600000, synced: true, done: false }; A.state.reminders.push(r); A.openAlarm(r); });
+    await wait(800);
+    await page.click('#alarmOk');
+    await page.waitForFunction(() => window.__flash === true, null, { timeout: 5000 }).catch(() => {});
+    await wait(600);
+    const okState = await page.evaluate(() => ({ done: window.__animsa.state.reminders.filter(r => r.text === 'İlacını iç').map(r => r.done), flash: window.__flash, alarmOpen: document.getElementById('alarm').classList.contains('open'), alarmTask: document.getElementById('alarmTask').textContent }));
+    ok('"Tamam": hatırlatıcı tamamlandı, parçacıklar Geçmiş sekmesine aktı ve sekme parladı', okState.done.includes(true) && okState.flash === true && (!okState.alarmOpen || okState.alarmTask !== 'İlacını iç'), JSON.stringify(okState));
+    await page.waitForFunction(() => !document.querySelector('.fx2'), null, { timeout: 4000 }).catch(() => {});
+    ok('"Tamam": parçacık katmanı temizlendi', await page.evaluate(() => !document.querySelector('.fx2') && !document.getElementById('alarmTask').classList.contains('dissolve')));
     await ctx.close();
   }
 

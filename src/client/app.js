@@ -237,6 +237,7 @@ function renderHeader() {
 const RING_SM = 2 * Math.PI * 23, RING_LG = 2 * Math.PI * 46;
 const cardEls = new Map();   // id → kart elemanı (anahtar tabanlı yeniden kullanım)
 let firstRender = true, dropId = null;
+let flyId = null;   // uçarak yerleşecek hatırlatıcı: hedef başlık iniş anına kadar gizli
 
 function upcomingList() { const n = Date.now(); return state.reminders.filter(r => r.at > n).sort((a, b) => a.at - b.at); }
 function pastList() { const n = Date.now(); return state.reminders.filter(r => r.at <= n).sort((a, b) => b.at - a.at); }
@@ -315,15 +316,15 @@ function renderHero(next, now) {
     return;
   }
   if (box.dataset.state !== 'hero' || box.dataset.id !== next.id) {
-    const isDrop = dropId === next.id;
+    const isDrop = dropId === next.id, isFly = flyId === next.id;
     box.dataset.state = 'hero'; box.dataset.id = next.id;
     box.style.setProperty('--tint', categoryOf(next.text).color);
-    box.innerHTML = `<article class="hero glass${isDrop ? ' card-wrap drop' : ' tab-panel'}" aria-label="Sıradaki hatırlatıcı">
+    box.innerHTML = `<article class="hero glass${isFly ? ' fly-in' : isDrop ? ' card-wrap drop' : ' tab-panel'}" aria-label="Sıradaki hatırlatıcı">
       <div class="hero-label"><span class="pulse" aria-hidden="true"></span>Sıradaki hatırlatıcı
         <button class="hero-del press" aria-label="Sıradaki hatırlatıcıyı sil"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
       <div class="hero-body">
         <div class="hero-main">
-          <h2 class="hero-task" id="heroTask"></h2>
+          <h2 class="hero-task${isFly ? ' fly-hide' : ''}" id="heroTask"></h2>
           <div class="hero-time num"><span id="heroTime"></span><small id="heroDay"></small></div>
           <div class="hero-left" id="heroLeft"></div>
         </div>
@@ -394,9 +395,10 @@ function syncList(container, items, now, past) {
       let el = cardEls.get(key);
       if (!el) {
         el = makeCard(w.r, past); cardEls.set(key, el);
-        if (dropId === w.r.id) el.classList.add('drop');
+        if (flyId === w.r.id) { el.classList.add('fly-target'); el.querySelector('.card-title').classList.add('fly-hide'); }
+        else if (dropId === w.r.id) el.classList.add('drop');
         else if (!past || firstRender) { el.classList.add('enter'); el.style.animationDelay = (idx * 40) + 'ms'; }
-        el.addEventListener('animationend', () => { el.classList.remove('enter', 'drop'); el.style.animationDelay = ''; }, { once: true });
+        el.addEventListener('animationend', () => { el.classList.remove('enter', 'drop', 'fly-target'); el.style.animationDelay = ''; }, { once: true });
       }
       updateCard(el, w.r, now);
       keep.add(el); nodes.push(el); idx++;
@@ -1013,15 +1015,123 @@ $('saveBtn').addEventListener('click', async () => {
   haptic(12);
   const rect = btn.getBoundingClientRect();
   confetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  // Uçuşun kalkış noktası: kart metninin ekrandaki yeri ve yazı stili (kart kapanmadan ölç)
+  const src = taskInput.getBoundingClientRect(), srcStyle = getComputedStyle(taskInput);
+  const srcFont = { size: parseFloat(srcStyle.fontSize), lh: srcStyle.lineHeight, weight: srcStyle.fontWeight, padL: parseFloat(srcStyle.paddingLeft) || 0, padT: parseFloat(srcStyle.paddingTop) || 0 };
   setInput('');
-  await sleep(reduceMQ.matches ? 300 : 620);
-  closeSheet();
+  await sleep(reduceMQ.matches ? 300 : 480);
   setTab('up');
-  dropId = r.id;
-  setTimeout(() => { render(); btn.classList.remove('shine'); }, 180);
+  if (reduceMQ.matches) { closeSheet(); dropId = r.id; render(); }
+  else { flyId = r.id; closeSheet(); render(); await flyToList(r, src, srcFont); }
+  btn.classList.remove('shine');
   syncOne(r);
   if (!state.uid) maybeNagNotifications();
 });
+
+/* ═══ 9a. Uçarak yerleşme ═══
+   Görev metninin bir kopyası onay kartından listedeki (ya da "Sıradaki" kartındaki) başlığın yerine
+   hafif bir yay çizerek uçar, küçülür; indiği an kart görevin renginde kısa bir parlamayla oturur. */
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+async function flyToList(r, src, f) {
+  try {
+    const heroIsIt = $('hero').dataset.id === r.id;
+    const target = heroIsIt ? $('heroTask') : document.querySelector(`#list .card-wrap[data-id="${CSS.escape(r.id)}"] .card-title`);
+    if (!target) return;
+    const wrap = target.closest('.card-wrap, .hero');
+    // Hedef görünür alanda değilse oraya kaydır
+    const sc = $('scroller'), w0 = wrap.getBoundingClientRect();
+    if (w0.top < 110 || w0.bottom > innerHeight - 210) sc.scrollTop += w0.top - innerHeight * 0.3;
+    await nextFrame();
+    const t = target.getBoundingClientRect();
+    const tFont = parseFloat(getComputedStyle(target).fontSize) || 16;
+    const s = tFont / (f.size || 22);
+    const x0 = src.left + f.padL, y0 = src.top + f.padT;
+    const ghost = document.createElement('div');
+    ghost.className = 'fly-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.textContent = r.text;
+    ghost.style.cssText = `left:${x0}px;top:${y0}px;width:${t.width / s}px;font-size:${f.size}px;line-height:${f.lh};font-weight:${f.weight};`;
+    ghost.style.setProperty('--tint', categoryOf(r.text).color);
+    document.body.appendChild(ghost);
+    const dx = t.left - x0, dy = t.top - y0;
+    const anim = ghost.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.42}px, ${dy * 0.42 - 70}px) scale(${((1 + s) / 2) * 1.05})`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 1 }
+    ], { duration: 760, easing: 'cubic-bezier(0.45, 0, 0.2, 1)', fill: 'forwards' });
+    await anim.finished.catch(() => {});
+    target.classList.remove('fly-hide');
+    ghost.remove();
+    wrap.classList.remove('landed'); void wrap.offsetWidth; wrap.classList.add('landed');
+    wrap.addEventListener('animationend', function done(e) { if (e.animationName === 'landPop') { wrap.classList.remove('landed'); wrap.removeEventListener('animationend', done); } });
+    haptic(8);
+  } finally {
+    flyId = null;
+    document.querySelectorAll('.fly-hide').forEach(el => el.classList.remove('fly-hide'));
+    document.querySelectorAll('.fly-ghost').forEach(el => el.remove());
+  }
+}
+
+/* ═══ 9b. "Tamam" anı: ışık parçacıkları Geçmiş sekmesine akar ═══ */
+function burstToTab(rect, tabEl, color) {
+  return new Promise(resolve => {
+    if (reduceMQ.matches || !tabEl) { flashTab(tabEl); return resolve(); }
+    const cv = document.createElement('canvas');
+    cv.className = 'fx2'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const tr = tabEl.getBoundingClientRect(), tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const colors = [color, color, '#FFFFFF', '#19D3FF', '#B9A8FF'];
+    const ps = [];
+    for (let i = 0; i < 44; i++) {
+      const x0 = rect.left + Math.random() * rect.width, y0 = cy + (Math.random() - 0.5) * rect.height * 0.7;
+      const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 90;
+      const x1 = x0 + Math.cos(ang) * dist, y1 = y0 + Math.sin(ang) * dist * 0.8;
+      const ex = tx + (Math.random() - 0.5) * tr.width * 0.5, ey = ty + (Math.random() - 0.5) * 8;
+      ps.push({ x0, y0, x1, y1, ex, ey, kx: (x1 + ex) / 2 + (Math.random() - 0.5) * 160, ky: Math.min(y1, ey) - 60 - Math.random() * 140,
+        d: Math.random() * 160, dur: 900 + Math.random() * 300, r: 1.1 + Math.random() * 1.7, col: colors[i % colors.length] });
+    }
+    const easeOut = t => 1 - Math.pow(1 - t, 3), easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const t0 = performance.now();
+    let flashed = false, raf = 0;
+    const frame = now => {
+      const el = now - t0;
+      // Hafif iz: önceki kareyi tamamen silmek yerine soldur
+      c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      let arrived = 0;
+      for (const p of ps) {
+        const t = clamp((el - p.d) / p.dur, 0, 1);
+        if (t <= 0) continue;
+        let x, y, a = 1, r = p.r;
+        if (t < 0.3) { const k = easeOut(t / 0.3); x = p.x0 + (p.x1 - p.x0) * k; y = p.y0 + (p.y1 - p.y0) * k; }
+        else {
+          const u = easeInOut((t - 0.3) / 0.7), v = 1 - u;
+          x = v * v * p.x1 + 2 * v * u * p.kx + u * u * p.ex;
+          y = v * v * p.y1 + 2 * v * u * p.ky + u * u * p.ey;
+          r = p.r * (1 - u * 0.55); if (u > 0.85) a = (1 - u) / 0.15;
+        }
+        if (t >= 1) { arrived++; continue; }
+        c.globalAlpha = a * 0.22; c.fillStyle = p.col; c.beginPath(); c.arc(x, y, r * 2.4, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = a; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+      }
+      c.globalAlpha = 1;
+      if (!flashed && arrived > ps.length * 0.45) { flashed = true; flashTab(tabEl); haptic(10); }
+      if (arrived >= ps.length) { cancelAnimationFrame(raf); cv.remove(); resolve(); return; }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    setTimeout(() => { if (cv.isConnected) { cancelAnimationFrame(raf); cv.remove(); if (!flashed) flashTab(tabEl); resolve(); } }, 2500);
+  });
+}
+function flashTab(el) {
+  if (!el) return;
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  el.addEventListener('animationend', () => el.classList.remove('flash'), { once: true });
+}
 
 /* ═══ 9. Konfeti ═══ */
 function confetti(x, y, count) {
@@ -1193,10 +1303,20 @@ function snooze(ms) {
 }
 $('snooze10').addEventListener('click', () => snooze(10 * 60000));
 $('snooze60').addEventListener('click', () => snooze(60 * 60000));
-$('alarmOk').addEventListener('click', () => {
+let alarmBusy = false;
+$('alarmOk').addEventListener('click', async () => {
+  if (alarmBusy) return;
   const r = state.reminders.find(x => x.id === alarmState.id);
-  if (r) { r.done = true; save(); render(); }
-  closeAlarm();
+  if (!r) { closeAlarm(); return; }
+  alarmBusy = true;
+  r.done = true; save();
+  const taskEl = $('alarmTask'), rect = taskEl.getBoundingClientRect(), color = categoryOf(r.text).color;
+  // Görev yazısı ışığa dönüşüp dağılır, parçacıklar Geçmiş sekmesine akar
+  if (!reduceMQ.matches) { taskEl.classList.add('dissolve'); haptic([10, 40, 14]); await sleep(240); }
+  closeAlarm(); render();
+  await burstToTab(rect, $('tabPast'), color);
+  taskEl.classList.remove('dissolve');
+  alarmBusy = false;
 });
 attachDragClose(alarmEl, () => $('alarmOk').click());
 
