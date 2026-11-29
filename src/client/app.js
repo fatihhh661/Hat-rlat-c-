@@ -1636,6 +1636,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* Açılış: ≈0,9 sn sonra kaldırılır; dokununca hemen biter */
+const SPLASH_HTML = '<div class="splash-glow"></div><div class="splash-word">Anımsa</div>';
 function runSplash() {
   const sp = $('splash');
   if (!sp) return;
@@ -1644,6 +1645,24 @@ function runSplash() {
   const end = () => { if (ended) return; ended = true; sp.remove(); html.classList.remove('splash-skip'); setTimeout(() => html.classList.remove('splash-cards'), 900); };
   sp.addEventListener('pointerdown', () => { html.classList.add('splash-skip'); html.classList.remove('splash-cards'); setTimeout(end, 170); }, { once: true });
   if (!window.__splashHold) setTimeout(end, reduceMQ.matches ? 400 : 960);   // __splashHold: yalnızca kare kare test yakalaması için
+}
+/** iOS uygulamayı arka planda bekletip geri getirir (sayfa yeniden yüklenmez): dönüşte açılışı yeniden oynat. */
+let hiddenAt = 0;
+function replaySplash() {
+  if ($('splash')) return;
+  const sp = document.createElement('div');
+  sp.className = 'splash'; sp.id = 'splash'; sp.setAttribute('aria-hidden', 'true'); sp.innerHTML = SPLASH_HTML;
+  document.body.insertBefore(sp, document.body.firstChild);
+  html.classList.remove('splash-run', 'no-splash'); void html.offsetWidth;   // #app animasyonu baştan başlasın
+  html.classList.add('splash-run');
+  runSplash();
+}
+function shouldReplaySplash() {
+  if (!hiddenAt || Date.now() - hiddenAt < (window.__resumeMin != null ? window.__resumeMin : 3000)) return false;   // hızlı uygulama geçişinde oynama
+  if (L || sheetState.open || alarmState.open || panelOpen || !onb.hidden) return false;
+  // Zamanı gelmiş, bakılmamış hatırlatıcı varsa (büyük ihtimalle bildirime dokunuldu): doğrudan alarm gelsin
+  const now = Date.now();
+  return !state.reminders.some(x => !x.done && x.at <= now && now - x.at < 12 * 3600000);
 }
 function init() {
   runSplash();
@@ -1656,7 +1675,9 @@ function init() {
   typer.start();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { typer.stop(); return; }
+    if (document.hidden) { typer.stop(); hiddenAt = Date.now(); return; }
+    if (shouldReplaySplash()) replaySplash();
+    hiddenAt = 0;
     typer.start(); applyAtmosphere(); render(); checkDue(); refreshBadge();
     ensureSubscription(false).then(() => fullSync(true)).catch(() => {});
   });

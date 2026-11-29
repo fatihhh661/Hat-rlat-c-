@@ -351,6 +351,20 @@ try {
     await ctx.close();
   }
   {
+    // iOS uygulamayı arka planda bekletir: dönüşte açılış yeniden oynamalı
+    const { ctx, page } = await newPage({ onboarded: true, splash: true, tag: 'acilis-donus', init: () => { window.__resumeMin = 0; } });
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 4000 }).catch(() => {});
+    const setVis = hidden => page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    await setVis(true); await wait(100); await setVis(false);
+    ok('Açılış: arka plandan dönünce yeniden oynuyor', await page.evaluate(() => !!document.getElementById('splash') && document.documentElement.classList.contains('splash-run')));
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 4000 }).catch(() => {});
+    ok('Açılış: dönüşteki animasyon da kendiliğinden kalkıyor', await page.evaluate(() => !document.getElementById('splash')));
+    await page.evaluate(() => { const A = window.__animsa; A.state.reminders.push({ id: crypto.randomUUID(), text: 'Bekleyen', at: Date.now() - 30000, createdAt: Date.now() - 600000, synced: true, done: false }); });
+    await setVis(true); await wait(100); await setVis(false);
+    ok('Açılış: zamanı gelmiş hatırlatıcı varken (bildirimden dönüş) oynamıyor, alarm geliyor', await page.evaluate(() => !document.getElementById('splash')));
+    await ctx.close();
+  }
+  {
     const ctx = await browser.newContext({ ...iphone, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
     await ctx.addInitScript(() => localStorage.setItem('anımsa.settings', JSON.stringify({ onboarded: true })));
     const page = await ctx.newPage();
