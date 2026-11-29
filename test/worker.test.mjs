@@ -72,6 +72,15 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
     const buf = Buffer.from(await r2.arrayBuffer());
     ok(`GET /icon-${sz}.png → geçerli ${sz}×${sz} PNG`, r2.status === 200 && r2.headers.get('content-type') === 'image/png' && buf.readUInt32BE(0) === 0x89504e47 && buf.readUInt32BE(16) === sz && buf.readUInt32BE(20) === sz);
   }
+  {
+    const r3 = await worker.fetch(req('/splash-1284x2778.png'), env, {}, deps());
+    const pb = Buffer.from(await r3.arrayBuffer());
+    ok('iOS açılış görseli (12 Pro Max, 1284×2778): geçerli PNG, birkaç yüz bayt', r3.status === 200 && pb.readUInt32BE(0) === 0x89504e47 && pb.readUInt32BE(16) === 1284 && pb.readUInt32BE(20) === 2778 && pb.length < 2000, pb.length);
+    const r4 = await worker.fetch(req('/splash-999x999.png'), env, {}, deps());
+    ok('Bilinmeyen açılış görseli boyutu → 404', r4.status === 404);
+    const htmlText = await (await worker.fetch(req('/'), env, {}, deps())).text();
+    ok('HTML\'de 12 iPhone boyutu için apple-touch-startup-image bağlantısı var', (htmlText.match(/rel="apple-touch-startup-image"/g) || []).length === 12 && htmlText.includes('/splash-1284x2778.png'));
+  }
   ({ res } = await call(env, req('/apple-touch-icon.png')));
   ok('GET /apple-touch-icon.png → 200', res.status === 200);
   ({ res } = await call(env, req('/yok')));

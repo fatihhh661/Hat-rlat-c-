@@ -209,8 +209,11 @@ function atmosAt(hour) {
   return { a1: mix(A.a1, B.a1, t), a2: mix(A.a2, B.a2, t), a3: mix(A.a3, B.a3, t), top: mix(A.top, B.top, t), greet: mix(A.greet, B.greet, t),
     stars: A.stars + (B.stars - A.stars) * t, o: A.o.map((v, k) => v + (B.o[k] - v) * t), phase: t < 0.5 ? p0 : p1 };
 }
+let atmosFirst = true;
 function applyAtmosphere() {
   const now = new Date();
+  // İlk açılışta renkler geçişsiz otursun (açılış animasyonu doğru renkle başlasın)
+  if (atmosFirst) { atmosFirst = false; html.classList.add('atmos-snap'); requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('atmos-snap'))); }
   const hour = atmosOverride != null ? atmosOverride : now.getHours() + now.getMinutes() / 60;
   const a = atmosAt(hour);
   const st = html.style;
@@ -397,7 +400,7 @@ function syncList(container, items, now, past) {
         el = makeCard(w.r, past); cardEls.set(key, el);
         if (flyId === w.r.id) { el.classList.add('fly-target'); el.querySelector('.card-title').classList.add('fly-hide'); }
         else if (dropId === w.r.id) el.classList.add('drop');
-        else if (!past || firstRender) { el.classList.add('enter'); el.style.animationDelay = (idx * 40) + 'ms'; }
+        else if (!past || firstRender) { el.classList.add('enter'); el.style.animationDelay = (idx * 40) + 'ms'; el.style.setProperty('--i', idx); }
         el.addEventListener('animationend', () => { el.classList.remove('enter', 'drop', 'fly-target'); el.style.animationDelay = ''; }, { once: true });
       }
       updateCard(el, w.r, now);
@@ -1632,7 +1635,18 @@ document.addEventListener('keydown', e => {
   if (L) $('listenCancel').click(); else if (sheetState.open) closeSheet(); else if (panelOpen) closePanel();
 });
 
+/* Açılış: ≈0,9 sn sonra kaldırılır; dokununca hemen biter */
+function runSplash() {
+  const sp = $('splash');
+  if (!sp) return;
+  if (!html.classList.contains('splash-run')) { sp.remove(); return; }
+  let ended = false;
+  const end = () => { if (ended) return; ended = true; sp.remove(); html.classList.remove('splash-skip'); setTimeout(() => html.classList.remove('splash-cards'), 900); };
+  sp.addEventListener('pointerdown', () => { html.classList.add('splash-skip'); html.classList.remove('splash-cards'); setTimeout(end, 170); }, { once: true });
+  if (!window.__splashHold) setTimeout(end, reduceMQ.matches ? 400 : 960);   // __splashHold: yalnızca kare kare test yakalaması için
+}
 function init() {
+  runSplash();
   loadState();
   if (reduceMQ.matches) document.body.classList.add('rm');
   applyAtmosphere();

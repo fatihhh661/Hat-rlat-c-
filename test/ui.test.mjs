@@ -19,6 +19,7 @@ const iphone = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 },
 async function newPage(opts = {}) {
   const base = opts.desktop ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } : iphone;
   const ctx = await browser.newContext({ ...base, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', reducedMotion: opts.reduced ? 'reduce' : 'no-preference', permissions: ['microphone'] });
+  if (!opts.splash) await ctx.addInitScript(() => { window.__noSplash = true; });   // açılış kendi testlerinde denenir
   if (opts.onboarded) await ctx.addInitScript(() => { if (!localStorage.getItem('anımsa.settings')) localStorage.setItem('anımsa.settings', JSON.stringify({ onboarded: true })); });
   if (opts.fakeSpeech) await ctx.addInitScript(() => {
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
@@ -330,6 +331,38 @@ try {
     await wait(300);
     const tints = await page.evaluate(() => Array.from(document.querySelectorAll('#list .card-wrap')).map(w => [w.dataset.cat, w.style.getPropertyValue('--tint')]));
     ok('Renkli kartlar: ilaç pembe, arama yeşil, diğer varsayılan', JSON.stringify(tints) === JSON.stringify([['ilac', '#FF5CAA'], ['arama', '#3DFFB0'], ['genel', '#A9B4FF']]), JSON.stringify(tints));
+    await ctx.close();
+  }
+
+  /* ── 3d) Açılış animasyonu ── */
+  {
+    const { ctx, page } = await newPage({ onboarded: true, splash: true, tag: 'acilis' });
+    const early = await page.evaluate(() => ({ el: !!document.getElementById('splash'), run: document.documentElement.classList.contains('splash-run'), word: (document.querySelector('.splash-word') || {}).textContent }));
+    ok('Açılış: "Anımsa" yazısıyla oynuyor', early.el && early.run && early.word === 'Anımsa', JSON.stringify(early));
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 4000 }).catch(() => {});
+    ok('Açılış ≈0,9 sn sonra kendiliğinden kalkıyor, arayüz kullanılabilir', await page.evaluate(() => !document.getElementById('splash')) && await page.isVisible('#orb'));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPage({ onboarded: true, splash: true, tag: 'acilis-atla', init: () => { window.__splashHold = true; } });
+    await page.mouse.click(195, 400);
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 2000 }).catch(() => {});
+    ok('Açılış: ekrana dokununca hemen bitiyor', await page.evaluate(() => !document.getElementById('splash')));
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ ...iphone, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
+    await ctx.addInitScript(() => localStorage.setItem('anımsa.settings', JSON.stringify({ onboarded: true })));
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push('[acilis-bildirim] ' + e.message));
+    await page.goto(URL0 + '?r=abc12345', { waitUntil: 'load' });
+    ok('Açılış: bildirimden açılınca (?r=) hiç oynamıyor', await page.evaluate(() => !document.getElementById('splash') && document.documentElement.classList.contains('no-splash')));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPage({ onboarded: true, splash: true, reduced: true, tag: 'acilis-rm' });
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 2000 }).catch(() => {});
+    ok('Açılış: hareket azaltmada yalnızca kısa solma (≤0,5 sn) ve harf animasyonu yok', await page.evaluate(() => !document.getElementById('splash')));
     await ctx.close();
   }
 

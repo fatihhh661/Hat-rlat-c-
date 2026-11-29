@@ -327,6 +327,11 @@ function staticResponse(path, assets, method) {
     '/icon-512.png': ['icon512', 'image/png', 'public, max-age=604800'],
     '/favicon.ico': ['icon192', 'image/png', 'public, max-age=604800']
   };
+  // iOS açılış görselleri: /splash-<genişlik>x<yükseklik>.png
+  const sm = path.match(/^\/splash-(\d+x\d+)\.png$/);
+  if (sm && assets.splash(sm[1])) {
+    return new Response(method === 'HEAD' ? null : assets.splash(sm[1]), { status: 200, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', ...SEC_HEADERS } });
+  }
   const m = map[path];
   if (!m) return null;
   const headers = { 'Content-Type': m[1], 'Cache-Control': m[2], ...SEC_HEADERS };
@@ -339,6 +344,12 @@ function staticResponse(path, assets, method) {
 export function makeWorker(ASSETS) {
   const cache = new Map();
   const assets = {
+    splash(size) {
+      const v = ASSETS.splash && ASSETS.splash[size];
+      if (!v) return null;
+      if (!cache.has('splash:' + size)) { const bin = atob(v); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); cache.set('splash:' + size, u); }
+      return cache.get('splash:' + size);
+    },
     get(name) {
       if (!cache.has(name)) {
         const v = ASSETS[name];
