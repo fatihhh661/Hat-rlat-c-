@@ -339,6 +339,8 @@ try {
     const { ctx, page } = await newPage({ onboarded: true, splash: true, tag: 'acilis' });
     const early = await page.evaluate(() => ({ el: !!document.getElementById('splash'), run: document.documentElement.classList.contains('splash-run'), word: (document.querySelector('.splash-word') || {}).textContent }));
     ok('Açılış: "Anımsa" yazısıyla oynuyor', early.el && early.run && early.word === 'Anımsa', JSON.stringify(early));
+    await page.waitForFunction(() => document.documentElement.classList.contains('splash-go') || !document.getElementById('splash'), null, { timeout: 3000 }).catch(() => {});
+    ok('Açılış: animasyon sayfa yüklenip görünür olunca başlıyor (splash-go)', await page.evaluate(() => document.documentElement.classList.contains('splash-go') || !document.getElementById('splash')));
     await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 4000 }).catch(() => {});
     ok('Açılış ≈0,9 sn sonra kendiliğinden kalkıyor, arayüz kullanılabilir', await page.evaluate(() => !document.getElementById('splash')) && await page.isVisible('#orb'));
     await ctx.close();

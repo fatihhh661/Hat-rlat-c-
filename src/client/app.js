@@ -1641,10 +1641,22 @@ function runSplash() {
   const sp = $('splash');
   if (!sp) return;
   if (!html.classList.contains('splash-run')) { sp.remove(); return; }
-  let ended = false;
-  const end = () => { if (ended) return; ended = true; sp.remove(); html.classList.remove('splash-skip'); setTimeout(() => html.classList.remove('splash-cards'), 900); };
-  sp.addEventListener('pointerdown', () => { html.classList.add('splash-skip'); html.classList.remove('splash-cards'); setTimeout(end, 170); }, { once: true });
-  if (!window.__splashHold) setTimeout(end, reduceMQ.matches ? 400 : 960);   // __splashHold: yalnızca kare kare test yakalaması için
+  let ended = false, started = false;
+  const end = () => { if (ended) return; ended = true; sp.remove(); html.classList.remove('splash-skip', 'splash-go'); setTimeout(() => html.classList.remove('splash-cards'), 900); };
+  sp.addEventListener('pointerdown', () => { html.classList.add('splash-skip', 'splash-go'); html.classList.remove('splash-cards'); setTimeout(end, 170); }, { once: true });
+  // Ancak sayfa yüklenip ilk kare ekrana çizildikten ve sayfa görünürken başla.
+  // (iOS, sayfa hazır olana kadar sabit açılış görselini üstte tutar; erken başlarsa animasyon onun altında biter.)
+  const go = () => {
+    if (started || ended) return;
+    if (document.hidden) { document.addEventListener('visibilitychange', go, { once: true }); return; }
+    started = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      html.classList.add('splash-go');
+      if (!window.__splashHold) setTimeout(end, reduceMQ.matches ? 400 : 960);   // __splashHold: yalnızca kare kare test yakalaması için
+    }));
+  };
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+  setTimeout(go, 2500);   // güvenlik: load hiç gelmezse
 }
 /** iOS uygulamayı arka planda bekletip geri getirir (sayfa yeniden yüklenmez): dönüşte açılışı yeniden oynat. */
 let hiddenAt = 0;
@@ -1653,7 +1665,7 @@ function replaySplash() {
   const sp = document.createElement('div');
   sp.className = 'splash'; sp.id = 'splash'; sp.setAttribute('aria-hidden', 'true'); sp.innerHTML = SPLASH_HTML;
   document.body.insertBefore(sp, document.body.firstChild);
-  html.classList.remove('splash-run', 'no-splash'); void html.offsetWidth;   // #app animasyonu baştan başlasın
+  html.classList.remove('splash-run', 'splash-go', 'no-splash'); void html.offsetWidth;   // #app animasyonu baştan başlasın
   html.classList.add('splash-run');
   runSplash();
 }

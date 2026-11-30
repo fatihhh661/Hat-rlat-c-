@@ -21,15 +21,15 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate' || url.pathname === '/') {
-    // Ağ öncelikli: güncel sürüm gelsin, çevrimdışıysa önbellekten aç
+    // Önbellek öncelikli: uygulama telefondaki kopyadan anında açılır, yeni sürüm arka planda indirilip
+    // bir sonraki açılışa hazırlanır. Önbellekte kopya yoksa (ilk açılış) ağdan gelir.
     event.respondWith((async () => {
-      try {
-        const res = await fetch(req);
-        if (res.ok) { const c = await caches.open(CACHE); c.put('/', res.clone()); }
-        return res;
-      } catch (e) {
-        return (await caches.match('/')) || new Response('<h1>Çevrimdışı</h1>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-      }
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match('/');
+      const fresh = fetch(req).then(res => { if (res.ok) cache.put('/', res.clone()); return res; });
+      if (cached) { event.waitUntil(fresh.catch(() => {})); return cached; }
+      try { return await fresh; }
+      catch (e) { return new Response('<h1>Çevrimdışı</h1>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }); }
     })());
     return;
   }
