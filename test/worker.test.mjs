@@ -81,7 +81,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
     const r4 = await worker.fetch(req('/splash-999x999.png'), env, {}, deps());
     ok('Bilinmeyen açılış görseli boyutu → 404', r4.status === 404);
     const htmlText = await (await worker.fetch(req('/'), env, {}, deps())).text();
-    ok('HTML\'de 12 iPhone boyutu için apple-touch-startup-image bağlantısı var', (htmlText.match(/rel="apple-touch-startup-image"/g) || []).length === 12 && htmlText.includes('/splash-1284x2778.png'));
+    ok('HTML\'de 15 iPhone boyutu için apple-touch-startup-image bağlantısı var', (htmlText.match(/rel="apple-touch-startup-image"/g) || []).length === 15 && htmlText.includes('/splash-1284x2778.png'));
   }
   ({ res } = await call(env, req('/apple-touch-icon.png')));
   ok('GET /apple-touch-icon.png → 200', res.status === 200);

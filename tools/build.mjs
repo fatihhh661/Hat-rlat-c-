@@ -13,7 +13,7 @@ const stripModule = src => src
 
 // 1) İstemci betiği: ayrıştırıcı + uygulama
 // Derleme kodu: kaynakların özeti. Ayarlarda görünür; telefonda hangi sürümün çalıştığı buradan anlaşılır.
-const BUILD = createHash('sha256').update(['src/parser.js', 'src/push.js', 'src/server.js', 'src/client/app.js', 'src/client/app.css', 'src/client/index.html', 'src/client/sw.js', 'src/splash/wordmark.json'].map(r).join('\n')).digest('hex').slice(0, 7);
+const BUILD = createHash('sha256').update(['src/parser.js', 'src/push.js', 'src/server.js', 'src/client/app.js', 'src/client/app.css', 'src/client/index.html', 'src/client/sw.js', 'src/splash/wordmark.json', 'tools/build.mjs'].map(r).join('\n')).digest('hex').slice(0, 7);
 const clientJs = stripModule(r('src/parser.js')) + '\n' + r('src/client/app.js').replace('__VERSION__', `${VERSION} · ${BUILD}`);
 if (/<\/script/i.test(clientJs)) throw new Error('İstemci JS içinde </script geçiyor');
 const css = r('src/client/app.css');
