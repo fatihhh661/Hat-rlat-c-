@@ -75,7 +75,9 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
   {
     const r3 = await worker.fetch(req('/splash-1284x2778.png'), env, {}, deps());
     const pb = Buffer.from(await r3.arrayBuffer());
-    ok('iOS açılış görseli (12 Pro Max, 1284×2778): geçerli PNG, birkaç yüz bayt', r3.status === 200 && pb.readUInt32BE(0) === 0x89504e47 && pb.readUInt32BE(16) === 1284 && pb.readUInt32BE(20) === 2778 && pb.length < 2000, pb.length);
+    ok('iOS açılış görseli (12 Pro Max, 1284×2778): geçerli PNG, koyu zemin + yazı, küçük boyut', r3.status === 200 && pb.readUInt32BE(0) === 0x89504e47 && pb.readUInt32BE(16) === 1284 && pb.readUInt32BE(20) === 2778 && pb.length < 20000, pb.length);
+    const r5 = await worker.fetch(req('/splash-1284x2778.png?v=abc'), env, {}, deps());
+    ok('Açılış görseli sürüm parametresiyle (?v=) de sunuluyor', r5.status === 200);
     const r4 = await worker.fetch(req('/splash-999x999.png'), env, {}, deps());
     ok('Bilinmeyen açılış görseli boyutu → 404', r4.status === 404);
     const htmlText = await (await worker.fetch(req('/'), env, {}, deps())).text();

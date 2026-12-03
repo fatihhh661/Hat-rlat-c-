@@ -145,6 +145,11 @@ Sırayla kontrol edin:
 8. **Cloudflare kayıtlarına bakın:** Worker › **Logs** (veya "Observability") bölümünde cron çalışmalarını görebilirsiniz. Her dakika bir kayıt olmalı.
 9. **Hâlâ olmuyorsa:** Uygulamayı ana ekrandan silin, Safari'de adresi tekrar açıp 7–9. adımları baştan yapın.
 
+### Açılış ekranı
+
+- **Açılışta "Anımsa" yazısı yerine düz siyah/beyaz ekran görünüyorsa:** iPhone açılış görselini uygulamayı ana ekrana eklediğiniz anda kaydeder. Görmek için Anımsa'yı ana ekrandan silin (basılı tutun › Uygulamayı Sil), Safari'de adresi açıp yeniden **Ana Ekrana Ekle** yapın ve bildirim iznini tekrar verin. Hatırlatıcılarınız sunucuda beklemeye devam eder; uygulama açılınca yeniden eşitlenir.
+- **Güncelleme bir açılış geç gelir:** Uygulama hızlı açılması için telefondaki kopyadan açılır ve yeni sürümü arka planda indirir. Yeni bir `worker.js` yükledikten sonra uygulamayı iki kez kapatıp açın. Ayarların en altındaki derleme kodundan hangi sürümde olduğunuzu görebilirsiniz.
+
 ### Diğer sorunlar
 
 - **"Bu zaman geçmişte kaldı" diyor:** Kartta saati ya da tarihi ileri bir zamana alın.

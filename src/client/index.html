@@ -20,8 +20,12 @@
 <script>/* Açılış: bildirimden (?r=) açılınca oynamaz */(function(){var d=document.documentElement;try{if(window.__noSplash||/[?&]r=/.test(location.search))d.classList.add('no-splash');else d.classList.add('splash-run','splash-cards');}catch(e){}})();</script>
 </head>
 <body>
-<!-- Açılış: ışıkla yazılan isim, netleşen cam (≈0,9 sn) -->
-<div class="splash" id="splash" aria-hidden="true"><div class="splash-glow"></div><div class="splash-word">Anımsa</div></div>
+<!-- Açılış (≈2,1 sn): ilk kare iOS açılış görseliyle aynı -->
+<div class="splash" id="splash" aria-hidden="true" style="--wm-w:__WM_W__px;--wm-h:__WM_H__px;--wm:url(__WORDMARK__)">
+  <div class="splash-frost"></div><div class="splash-solid"></div><div class="splash-glow"></div>
+  <div class="splash-mark"><div class="splash-word"></div><div class="splash-sheen"></div></div>
+  <div class="splash-line"></div><div class="splash-tag">Söyle, unutma.</div>
+</div>
 <!-- Canlı arka plan -->
 <div class="bg" aria-hidden="true">
   <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>

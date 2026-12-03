@@ -478,38 +478,50 @@ body.onboarding #app { opacity: 0; visibility: hidden; transition: none; }
 .seg button.flash { animation: tabFlash 1000ms var(--ease); }
 @keyframes tabFlash { 0% { color: #fff; text-shadow: 0 0 0 transparent; background: transparent; transform: scale(1); } 25% { color: #fff; text-shadow: 0 0 14px #19D3FF, 0 0 4px #fff; background: rgba(25,211,255,0.28); transform: scale(1.12); } 100% { text-shadow: 0 0 0 transparent; background: transparent; transform: scale(1); } }
 
-/* ── Açılış ──
-   0,00–0,15 koyu · 0,15–0,50 harfler aralıktan kapanarak belirir, üzerinden ışık geçer
-   0,50–0,90 yazı süzülüp solar, koyu katman buzlu cama dönüşüp kaybolur, arayüz netleşerek oturur */
+/* ── Açılış (≈2,1 sn) ──
+   İlk kare = iOS'un açılış görseli (koyu zemin + ortada "Anımsa"): uygulamaya dokunduğun an yazı ekrandadır.
+   Sayfa gerçekten görünür olunca (splash-go) animasyon tam o kareden devam eder:
+   0,00–0,90  yazının etrafında ışık yanar, harflerin üzerinden gün bölümü renginde parıltı geçer,
+              altta ince ışık çizgisi ortadan açılır, "Söyle, unutma." belirir
+   0,90–1,30  duruş
+   1,30–2,10  her şey süzülüp solar; koyu zemin buzlu cama dönüşüp netleşir, arayüz yerine oturur
+   Tüm parçalar aynı 2,1 sn'lik zaman çizelgesini paylaşır (yüzdeler bu süreye göre). */
 html.atmos-snap { transition: none !important; }
-.splash { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; }
-.splash::before { content: ""; position: absolute; inset: 0; background: #05060F; }
-.splash::after { content: ""; position: absolute; inset: 0; background: rgba(5,6,15,0.25); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
-html.splash-run .splash { display: flex; }
-.splash-glow { position: absolute; z-index: 1; width: 340px; height: 160px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--a1) 55%, transparent), transparent); opacity: 0; filter: blur(10px); }
-.splash-word {
-  position: relative; z-index: 2; font-size: 2.75rem; font-weight: 600; letter-spacing: 0.62em; margin-right: -0.62em; opacity: 0;
-  background: linear-gradient(100deg, #F5F7FF 0%, #F5F7FF 40%, color-mix(in srgb, var(--a1) 55%, #fff) 49%, #fff 50%, color-mix(in srgb, var(--a2) 55%, #fff) 51%, #F5F7FF 60%, #F5F7FF 100%);
-  background-size: 300% 100%; background-position: 100% 0;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-/* Animasyonlar yalnızca sayfa gerçekten görünür olunca (splash-go) başlar: iOS açılış görselinin altında oynayıp bitmesin */
-html.splash-go .splash::before { animation: splashSolid 300ms var(--ease) 480ms forwards; }
-html.splash-go .splash::after { animation: splashFrost 380ms var(--ease) 560ms forwards; }
-html.splash-go .splash-glow { animation: glowIn 420ms var(--ease) 120ms forwards, glowOut 360ms var(--ease) 520ms forwards; }
-html.splash-go .splash-word { animation: wordIn 380ms var(--ease) 120ms forwards, wordSheen 560ms cubic-bezier(0.45, 0, 0.25, 1) 170ms forwards, wordOut 360ms var(--ease) 520ms forwards; }
-@keyframes wordIn { to { opacity: 1; letter-spacing: 0.04em; margin-right: -0.04em; } }
-@keyframes wordSheen { to { background-position: 0% 0; } }
-@keyframes wordOut { from { opacity: 1; letter-spacing: 0.04em; margin-right: -0.04em; } to { opacity: 0; letter-spacing: 0.04em; margin-right: -0.04em; transform: translateY(-16px); } }
-@keyframes glowIn { to { opacity: 1; } }
-@keyframes glowOut { from { opacity: 1; } to { opacity: 0; transform: scale(1.4); } }
-@keyframes splashSolid { to { opacity: 0; } }
-@keyframes splashFrost { to { opacity: 0; } }
+.splash { position: fixed; inset: 0; z-index: 100; display: none; }
+html.splash-run .splash { display: block; }
+.splash > div { position: absolute; }
+.splash-frost { inset: 0; background: rgba(5,6,15,0.28); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
+.splash-solid { inset: 0; background: #05060F; }
+.splash-glow { left: 50%; top: 50%; width: 440px; height: 260px; margin: -130px 0 0 -220px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--a1) 46%, transparent) 0%, color-mix(in srgb, var(--a2) 16%, transparent) 55%, transparent 100%); }
+/* Yazı, açılış görselindekiyle aynı resimden (maske) çizilir: geçişte piksel kayması olmaz */
+.splash-mark { left: 50%; top: 50%; width: var(--wm-w); height: var(--wm-h); margin: calc(var(--wm-h) / -2) 0 0 calc(var(--wm-w) / -2); }
+.splash-word, .splash-sheen { position: absolute; inset: 0; -webkit-mask: var(--wm) 0 0 / 100% 100% no-repeat; mask: var(--wm) 0 0 / 100% 100% no-repeat; }
+.splash-word { background: #F5F7FF; }
+.splash-sheen { opacity: 0; background: linear-gradient(105deg, transparent 0%, transparent 34%, color-mix(in srgb, var(--a1) 92%, #fff) 43%, color-mix(in srgb, var(--a2) 85%, #fff) 50%, color-mix(in srgb, var(--a3) 80%, #fff) 57%, transparent 66%, transparent 100%); background-size: 280% 100%; background-position: 115% 0; }
+.splash-line { left: 50%; top: calc(50% + var(--wm-h) / 2 + 8px); width: 150px; height: 1.5px; margin-left: -75px; border-radius: 1px; opacity: 0; transform: scaleX(0);
+  background: linear-gradient(90deg, transparent, var(--a1) 28%, #fff 50%, var(--a2) 72%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--a1) 70%, transparent); }
+.splash-tag { left: 0; right: 0; top: calc(50% + var(--wm-h) / 2 + 24px); text-align: center; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.34em; padding-left: 0.34em; color: rgba(245,247,255,0.74); opacity: 0; white-space: nowrap; }
+html.splash-go .splash-glow  { animation: sGlow 2100ms linear forwards; }
+html.splash-go .splash-sheen { animation: sSheen 2100ms linear forwards; }
+html.splash-go .splash-line  { animation: sLine 2100ms linear forwards; }
+html.splash-go .splash-tag   { animation: sTag 2100ms linear forwards; }
+html.splash-go .splash-mark  { animation: sMark 2100ms linear forwards; }
+html.splash-go .splash-solid { animation: sSolid 2100ms linear forwards; }
+html.splash-go .splash-frost { animation: sFrost 2100ms linear forwards; }
+@keyframes sGlow  { 0% { opacity: 0; transform: scale(0.85); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } 32% { opacity: 1; transform: scale(1); animation-timing-function: ease-in-out; } 62% { opacity: 1; transform: scale(1.08); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); } 88% { opacity: 0; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes sSheen { 0% { opacity: 0; background-position: 115% 0; } 8% { opacity: 1; background-position: 115% 0; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); } 46% { opacity: 1; background-position: -15% 0; } 52% { opacity: 0; background-position: -15% 0; } 100% { opacity: 0; background-position: -15% 0; } }
+@keyframes sLine  { 0%, 10% { opacity: 0; transform: scaleX(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } 40% { opacity: 1; transform: scaleX(1); } 62% { opacity: 1; transform: scaleX(1); animation-timing-function: cubic-bezier(0.4, 0, 1, 1); } 82% { opacity: 0; transform: scaleX(1.35); } 100% { opacity: 0; transform: scaleX(1.35); } }
+@keyframes sTag   { 0%, 18% { opacity: 0; letter-spacing: 0.34em; padding-left: 0.34em; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } 48% { opacity: 1; letter-spacing: 0.2em; padding-left: 0.2em; } 62% { opacity: 1; letter-spacing: 0.2em; padding-left: 0.2em; transform: none; animation-timing-function: cubic-bezier(0.4, 0, 1, 1); } 82% { opacity: 0; letter-spacing: 0.2em; padding-left: 0.2em; transform: translateY(-14px); } 100% { opacity: 0; letter-spacing: 0.2em; padding-left: 0.2em; transform: translateY(-14px); } }
+@keyframes sMark  { 0%, 62% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); } 85% { opacity: 0; transform: translateY(-20px) scale(1.03); } 100% { opacity: 0; transform: translateY(-20px) scale(1.03); } }
+@keyframes sSolid { 0%, 63% { opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); } 84% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes sFrost { 0%, 66% { opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); } 97% { opacity: 0; } 100% { opacity: 0; } }
+/* Açılış sürerken arayüz gizli; buzlu cam kalkarken netleşerek yerine oturur. Açılış bitince bu sınıflar kaldırılır. */
 html.splash-run:not(.splash-go) #app { opacity: 0; }
-html.splash-go #app { animation: appIn 460ms var(--ease) 470ms backwards; }
-@keyframes appIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
-html.splash-cards .card-wrap.enter, html.splash-cards .hero.tab-panel { animation-delay: calc(500ms + var(--i, 0) * 40ms) !important; }
-html.splash-skip .splash { animation: splashSkip 160ms linear forwards !important; }
+html.splash-go #app { animation: appIn 760ms var(--ease) 1300ms backwards; }
+@keyframes appIn { from { opacity: 0; transform: scale(1.035); } to { opacity: 1; transform: none; } }
+html.splash-cards .card-wrap.enter, html.splash-cards .hero.tab-panel { animation-delay: calc(1420ms + var(--i, 0) * 45ms) !important; }
+html.splash-skip .splash { animation: splashSkip 180ms linear forwards !important; }
 @keyframes splashSkip { to { opacity: 0; } }
 
 /* Konfeti katmanı */
@@ -529,9 +541,8 @@ html.splash-skip .splash { animation: splashSkip 160ms linear forwards !importan
   .card-wrap.landed, .hero.landed, .card-wrap.landed .card, .hero.landed::before, .alarm-task.dissolve { animation: none !important; }
   .seg button.flash { animation: fadeIn 400ms linear !important; }
   html.splash-go .splash { animation: splashSkip 300ms linear 80ms forwards; }
-  .splash::before, .splash::after, .splash-glow { animation: none !important; }
-  .splash::after { display: none; }
-  .splash-word { animation: none !important; opacity: 1; letter-spacing: 0.04em; margin-right: -0.04em; background: none; color: var(--text-1); }
+  .splash > div, .splash-mark > div { animation: none !important; }
+  .splash-frost { display: none; }
   html.splash-go #app { animation: none !important; }
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

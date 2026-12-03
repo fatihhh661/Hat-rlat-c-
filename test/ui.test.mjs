@@ -9,6 +9,12 @@ const SHOT = n => new URL(`./screens/${n}.png`, import.meta.url).pathname;
 let pass = 0, fail = 0;
 const ok = (name, cond, info = '') => { if (cond) { pass++; console.log('✅', name); } else { fail++; console.log('❌', name, info); } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Arayüz gerçekten görünür mü? (yalnızca "eleman var" değil: saydamlık 1, gizleyen sınıf yok, ortadaki nokta arayüze ait)
+const appVisible = page => page.evaluate(() => {
+  const app = document.getElementById('app'), d = document.documentElement;
+  const el = document.elementFromPoint(innerWidth / 2, innerHeight / 3);
+  return getComputedStyle(app).opacity === '1' && !d.classList.contains('splash-run') && !d.classList.contains('splash-go') && !!el && app.contains(el);
+});
 
 const server = await start(PORT);
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -337,19 +343,21 @@ try {
   /* ── 3d) Açılış animasyonu ── */
   {
     const { ctx, page } = await newPage({ onboarded: true, splash: true, tag: 'acilis' });
-    const early = await page.evaluate(() => ({ el: !!document.getElementById('splash'), run: document.documentElement.classList.contains('splash-run'), word: (document.querySelector('.splash-word') || {}).textContent }));
-    ok('Açılış: "Anımsa" yazısıyla oynuyor', early.el && early.run && early.word === 'Anımsa', JSON.stringify(early));
+    const early = await page.evaluate(() => ({ el: !!document.getElementById('splash'), run: document.documentElement.classList.contains('splash-run'), mask: /data:image\/png/.test(getComputedStyle(document.querySelector('.splash-word')).webkitMaskImage || getComputedStyle(document.querySelector('.splash-word')).maskImage), tag: (document.querySelector('.splash-tag') || {}).textContent }));
+    ok('Açılış: yazı, açılış görseliyle aynı resimden (maske) çiziliyor, alt yazı "Söyle, unutma."', early.el && early.run && early.mask && early.tag === 'Söyle, unutma.', JSON.stringify(early));
     await page.waitForFunction(() => document.documentElement.classList.contains('splash-go') || !document.getElementById('splash'), null, { timeout: 3000 }).catch(() => {});
     ok('Açılış: animasyon sayfa yüklenip görünür olunca başlıyor (splash-go)', await page.evaluate(() => document.documentElement.classList.contains('splash-go') || !document.getElementById('splash')));
-    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 4000 }).catch(() => {});
-    ok('Açılış ≈0,9 sn sonra kendiliğinden kalkıyor, arayüz kullanılabilir', await page.evaluate(() => !document.getElementById('splash')) && await page.isVisible('#orb'));
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 5000 }).catch(() => {});
+    await wait(300);
+    ok('Açılış ≈2,1 sn sonra kendiliğinden kalkıyor ve arayüz GERÇEKTEN görünür (saydamlık 1, dokunulabilir)', await page.evaluate(() => !document.getElementById('splash')) && await appVisible(page));
     await ctx.close();
   }
   {
     const { ctx, page } = await newPage({ onboarded: true, splash: true, tag: 'acilis-atla', init: () => { window.__splashHold = true; } });
     await page.mouse.click(195, 400);
     await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 2000 }).catch(() => {});
-    ok('Açılış: ekrana dokununca hemen bitiyor', await page.evaluate(() => !document.getElementById('splash')));
+    await wait(200);
+    ok('Açılış: ekrana dokununca hemen bitiyor ve arayüz görünür', await page.evaluate(() => !document.getElementById('splash')) && await appVisible(page));
     await ctx.close();
   }
   {
@@ -360,7 +368,8 @@ try {
     await setVis(true); await wait(100); await setVis(false);
     ok('Açılış: arka plandan dönünce yeniden oynuyor', await page.evaluate(() => !!document.getElementById('splash') && document.documentElement.classList.contains('splash-run')));
     await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 4000 }).catch(() => {});
-    ok('Açılış: dönüşteki animasyon da kendiliğinden kalkıyor', await page.evaluate(() => !document.getElementById('splash')));
+    await wait(300);
+    ok('Açılış: dönüşteki animasyon da kalkıyor ve arayüz görünür', await page.evaluate(() => !document.getElementById('splash')) && await appVisible(page));
     await page.evaluate(() => { const A = window.__animsa; A.state.reminders.push({ id: crypto.randomUUID(), text: 'Bekleyen', at: Date.now() - 30000, createdAt: Date.now() - 600000, synced: true, done: false }); });
     await setVis(true); await wait(100); await setVis(false);
     ok('Açılış: zamanı gelmiş hatırlatıcı varken (bildirimden dönüş) oynamıyor, alarm geliyor', await page.evaluate(() => !document.getElementById('splash')));
@@ -372,13 +381,14 @@ try {
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push('[acilis-bildirim] ' + e.message));
     await page.goto(URL0 + '?r=abc12345', { waitUntil: 'load' });
-    ok('Açılış: bildirimden açılınca (?r=) hiç oynamıyor', await page.evaluate(() => !document.getElementById('splash') && document.documentElement.classList.contains('no-splash')));
+    ok('Açılış: bildirimden açılınca (?r=) hiç oynamıyor, arayüz hemen görünür', await page.evaluate(() => !document.getElementById('splash') && document.documentElement.classList.contains('no-splash')) && await appVisible(page));
     await ctx.close();
   }
   {
     const { ctx, page } = await newPage({ onboarded: true, splash: true, reduced: true, tag: 'acilis-rm' });
     await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 2000 }).catch(() => {});
-    ok('Açılış: hareket azaltmada yalnızca kısa solma (≤0,5 sn) ve harf animasyonu yok', await page.evaluate(() => !document.getElementById('splash')));
+    await wait(200);
+    ok('Açılış: hareket azaltmada yalnızca kısa solma ve arayüz görünür', await page.evaluate(() => !document.getElementById('splash')) && await appVisible(page));
     await ctx.close();
   }
 

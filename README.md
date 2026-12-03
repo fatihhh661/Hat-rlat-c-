@@ -14,6 +14,7 @@ src/server.js        Worker: API uç noktaları, cron, statik dosyalar
 src/client/          index.html, app.css, app.js, sw.js
 src/icons/           Ana ekran ikonları (tools/icons.mjs ile üretilir)
 tools/build.mjs      src/ → worker.js
+tools/splash-assets.mjs  açılış yazısı + iOS açılış görselleri (src/splash/, Inter yazı tipiyle; yalnızca derlemede)
 tools/serve.mjs      Yerel sunucu (bellek içi KV): node tools/serve.mjs
 test/                parser, push (kripto), worker (API+cron), ui (Playwright)
 ```

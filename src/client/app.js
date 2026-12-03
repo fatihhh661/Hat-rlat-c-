@@ -1635,37 +1635,45 @@ document.addEventListener('keydown', e => {
   if (L) $('listenCancel').click(); else if (sheetState.open) closeSheet(); else if (panelOpen) closePanel();
 });
 
-/* Açılış: ≈0,9 sn sonra kaldırılır; dokununca hemen biter */
-const SPLASH_HTML = '<div class="splash-glow"></div><div class="splash-word">Anımsa</div>';
+/* ═══ Açılış ═══
+   İlk kare iOS açılış görseliyle aynı; animasyon yalnızca sayfa yüklenip ekrana ilk kare çizildikten ve
+   uygulama görünürken başlar (iOS açılış görselini o ana kadar üstte tutar). ≈2,1 sn sonra açılış kaldırılır
+   ve arayüzü gizleyen sınıflar temizlenir. Dokununca hemen biter. */
+const SPLASH_MS = 2150;
+let splashTpl = null;
+function finishSplashClasses() { html.classList.remove('splash-run', 'splash-go', 'splash-skip'); }
 function runSplash() {
   const sp = $('splash');
   if (!sp) return;
+  if (!splashTpl) splashTpl = sp.outerHTML;
   if (!html.classList.contains('splash-run')) { sp.remove(); return; }
   let ended = false, started = false;
-  const end = () => { if (ended) return; ended = true; sp.remove(); html.classList.remove('splash-skip', 'splash-go'); setTimeout(() => html.classList.remove('splash-cards'), 900); };
-  sp.addEventListener('pointerdown', () => { html.classList.add('splash-skip', 'splash-go'); html.classList.remove('splash-cards'); setTimeout(end, 170); }, { once: true });
-  // Ancak sayfa yüklenip ilk kare ekrana çizildikten ve sayfa görünürken başla.
-  // (iOS, sayfa hazır olana kadar sabit açılış görselini üstte tutar; erken başlarsa animasyon onun altında biter.)
+  const end = () => {
+    if (ended) return; ended = true;
+    sp.remove();
+    finishSplashClasses();                                  // arayüz kesin olarak görünür
+    setTimeout(() => html.classList.remove('splash-cards'), 1200);
+  };
+  sp.addEventListener('pointerdown', () => { html.classList.add('splash-skip'); html.classList.remove('splash-cards'); setTimeout(end, 190); }, { once: true });
   const go = () => {
     if (started || ended) return;
     if (document.hidden) { document.addEventListener('visibilitychange', go, { once: true }); return; }
     started = true;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       html.classList.add('splash-go');
-      if (!window.__splashHold) setTimeout(end, reduceMQ.matches ? 400 : 960);   // __splashHold: yalnızca kare kare test yakalaması için
+      if (!window.__splashHold) setTimeout(end, reduceMQ.matches ? 420 : SPLASH_MS);   // __splashHold: yalnızca kare kare test yakalaması için
     }));
   };
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
-  setTimeout(go, 2500);   // güvenlik: load hiç gelmezse
+  setTimeout(go, 2500);                                     // güvenlik: load hiç gelmezse
+  if (!window.__splashHold) setTimeout(end, 6000);          // güvenlik: ne olursa olsun arayüz açılır
 }
 /** iOS uygulamayı arka planda bekletip geri getirir (sayfa yeniden yüklenmez): dönüşte açılışı yeniden oynat. */
 let hiddenAt = 0;
 function replaySplash() {
-  if ($('splash')) return;
-  const sp = document.createElement('div');
-  sp.className = 'splash'; sp.id = 'splash'; sp.setAttribute('aria-hidden', 'true'); sp.innerHTML = SPLASH_HTML;
-  document.body.insertBefore(sp, document.body.firstChild);
-  html.classList.remove('splash-run', 'splash-go', 'no-splash'); void html.offsetWidth;   // #app animasyonu baştan başlasın
+  if ($('splash') || !splashTpl) return;
+  document.body.insertAdjacentHTML('afterbegin', splashTpl);
+  html.classList.remove('splash-run', 'splash-go', 'no-splash'); void html.offsetWidth;   // animasyonlar baştan başlasın
   html.classList.add('splash-run');
   runSplash();
 }
