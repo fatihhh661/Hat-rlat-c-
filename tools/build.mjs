@@ -21,7 +21,7 @@ const css = r('src/client/app.css');
 // iOS açılış görselleri ve sayfadaki açılışın yazısı: tools/splash-assets.mjs ile üretilir (src/splash/)
 const WM = JSON.parse(r('src/splash/wordmark.json'));
 const WORDMARK = 'data:image/png;base64,' + b64('src/splash/wordmark.png');
-const DEVICES = [[440, 956, 3], [402, 874, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3], [375, 812, 3], [360, 780, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2]];
+const DEVICES = [[440, 956, 3], [402, 874, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3], [375, 812, 3], [360, 780, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2], [420, 912, 3], [375, 812, 2], [320, 568, 2]];
 const SPLASH = {};
 const SRC_HASH = createHash('sha256').update(r('src/splash/wordmark.json')).update(b64('src/splash/wordmark.png')).digest('hex').slice(0, 8);
 const splashLinks = DEVICES.map(([w, h, d]) => {

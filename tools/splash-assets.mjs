@@ -19,7 +19,7 @@ const FACES = `
 @font-face { font-family: InterX; font-weight: 600; src: url(data:font/woff2;base64,${font('inter-latin-ext-600-normal.woff2')}) format('woff2'); }`;
 
 // [css genişlik, css yükseklik, piksel oranı] — 12 iPhone boyutu
-export const DEVICES = [[440, 956, 3], [402, 874, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3], [375, 812, 3], [360, 780, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2]];
+export const DEVICES = [[440, 956, 3], [402, 874, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3], [375, 812, 3], [360, 780, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2], [420, 912, 3], [375, 812, 2], [320, 568, 2]];
 
 const browser = await chromium.launch();
 
